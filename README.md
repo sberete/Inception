@@ -1,76 +1,151 @@
 # Inception
 
-## Description
+A small web infrastructure built with Docker and Docker Compose, running inside a single virtual machine. One entry point on port 443 serves a WordPress site, a database admin panel, a static showcase site and a monitoring dashboard, all behind NGINX with TLS.
 
-Inception is a system administration project from the 42 curriculum. The goal is to set up a small infrastructure composed of different services using Docker and Docker Compose, all running inside a virtual machine.
+Built as the Inception project of the 42 curriculum.
 
-The infrastructure includes:
-- **NGINX** — reverse proxy with TLS 1.2/1.3 only, the single entry point (port 443)
-- **WordPress** — CMS running with php-fpm (no NGINX inside)
-- **MariaDB** — database for WordPress
-- **Redis** — cache layer for WordPress
-- **Adminer** — web-based database management UI (accessible via `/adminer/`)
-- **FTP server** — vsftpd pointing to the WordPress volume
-- **Static site** — a custom HTML/CSS showcase site (accessible via `/fatherfinder/`)
-- **Uptime Kuma** — service monitoring dashboard (accessible via `kuma.sberete.42.fr`)
+## Architecture
 
-All containers are built from `debian:bookworm` and orchestrated with Docker Compose. Data is persisted via named volumes bound to `/home/sberete/data/`.
+```
+                        HTTPS 443
+                            |
+                         [ nginx ]
+                            |
+        +-------------------+--------------------+
+        |                   |                    |
+   /var/www/html      /adminer/          /fatherfinder/
+        |                   |                    |
+   [ wordpress ] -----> [ adminer ]        [ static-site ]
+     php-fpm 9000            |
+        |                   |
+   [ mariadb ] <------------+
+        |
+   [ redis ]  (WordPress object cache)
+        |
+   [ ftp ]    (port 21, same WordPress volume)
 
-## Instructions
-
-### Requirements
-
-- Docker and Docker Compose installed
-- A virtual machine running Linux
-- The following entries added to `/etc/hosts`:
-  ```
-  127.0.0.1  sberete.42.fr
-  127.0.0.1  kuma.sberete.42.fr
-  ```
-
-### Launch the project
-
-```bash
-make
+   [ uptime-kuma ]  -> kuma.sberete.42.fr (proxied by nginx)
 ```
 
-This will create the required data directories and start all services.
+Every container is built from `debian:bookworm` and runs on a private bridge network named `inception`. Only NGINX (443) and the FTP server (21) are published on the host.
 
-### Stop the project
+## Services
 
-```bash
-make down
+| Service | Role | Exposed |
+| --- | --- | --- |
+| `nginx` | Reverse proxy, TLS termination, single entry point | host port 443 |
+| `wordpress` | WordPress with php-fpm, no web server of its own | internal, port 9000 |
+| `mariadb` | Database for WordPress | internal |
+| `redis` | Object cache for WordPress | internal |
+| `adminer` | Web UI for the database | `https://sberete.42.fr/adminer/` |
+| `ftp` | vsftpd, rooted on the WordPress volume | host port 21 |
+| `static-site` | Small HTML/CSS site | `https://sberete.42.fr/fatherfinder/` |
+| `uptime-kuma` | Service monitoring dashboard | `https://kuma.sberete.42.fr` |
+
+## Requirements
+
+- Docker and Docker Compose on a Linux machine or VM
+- These entries in `/etc/hosts`:
+
+```
+127.0.0.1  sberete.42.fr
+127.0.0.1  kuma.sberete.42.fr
 ```
 
-### Full reset (removes volumes)
+- A `srcs/.env` file with the configuration. It is not in the repository; `.gitignore` excludes it. The variables it must define are listed in [DEV_DOC.md](DEV_DOC.md#environment-variables): domain name, WordPress admin and author accounts, MariaDB database, user and passwords.
+
+## Start and stop
 
 ```bash
-make fclean
+make        # creates the data directories and starts everything
+make down   # stops and removes the containers, data is kept
+make fclean # stops everything and removes the volumes
+make re     # fclean then all
 ```
 
-### Access the services
+The `all` target creates `/home/sberete/data/wordpress` and `/home/sberete/data/mariadb` before starting the stack.
 
-| Service       | URL                              |
-|---------------|----------------------------------|
-| WordPress     | https://sberete.42.fr            |
-| Adminer       | https://sberete.42.fr/adminer/   |
-| Static site   | https://sberete.42.fr/fatherfinder/ |
-| Uptime Kuma   | https://kuma.sberete.42.fr       |
+## Access
 
-> A self-signed SSL certificate is used. Your browser will show a security warning — this is expected.
+| What | URL |
+| --- | --- |
+| WordPress | https://sberete.42.fr |
+| WordPress admin | https://sberete.42.fr/wp-admin |
+| Adminer | https://sberete.42.fr/adminer/ |
+| Static site | https://sberete.42.fr/fatherfinder/ |
+| Uptime Kuma | https://kuma.sberete.42.fr |
+
+The certificate is self-signed, so the browser shows a warning the first time. That is expected for a local setup.
+
+## Data and TLS
+
+Two Docker volumes are bound to directories on the host, so the data survives a container restart or a `make down`:
+
+| Volume | Host path | Used by |
+| --- | --- | --- |
+| `wordpress_data` | `/home/sberete/data/wordpress` | WordPress, NGINX, FTP |
+| `mariadb_data` | `/home/sberete/data/mariadb` | MariaDB |
+
+NGINX generates a self-signed certificate at build time with OpenSSL. It covers `sberete.42.fr` and `kuma.sberete.42.fr` through Subject Alternative Names, and only TLS 1.2 and 1.3 are enabled.
+
+## First start
+
+MariaDB and WordPress initialise themselves on the first launch:
+
+- MariaDB creates the database and the WordPress user from the `.env` values
+- WordPress installs itself with WP-CLI, creates the admin account and the author account, and configures Redis as its object cache
+- NGINX waits for php-fpm to answer before serving the site
+
+Nothing is hardcoded: every account, name and password comes from `srcs/.env`.
+
+## Documentation
+
+- [DEV_DOC.md](DEV_DOC.md): repository structure, environment variables, Makefile targets, Compose file, services, persistence, TLS, how WordPress and MariaDB initialise
+- [USER_DOC.md](USER_DOC.md): how to start, stop and reset the stack, how to reach each service, and the checks to run after a start
+
+The credentials in `USER_DOC.md` are the demo values used on a local VM.
+
+## Project structure
+
+```
+Inception
+├── Makefile                     all, down, clean, fclean, re
+├── DEV_DOC.md                   developer documentation
+├── USER_DOC.md                  user documentation
+└── srcs
+    ├── docker-compose.yml       eight services, one bridge network, two volumes
+    └── requirements
+        ├── nginx                Dockerfile, nginx.conf, self-signed certificate
+        ├── wordpress            Dockerfile, WP-CLI initialisation script
+        ├── mariadb              Dockerfile, database initialisation script
+        └── bonus
+            ├── adminer          Dockerfile
+            ├── redis            Dockerfile
+            ├── ftp              Dockerfile, vsftpd initialisation script
+            ├── static-site      Dockerfile, HTML and CSS
+            └── uptime-kuma      Dockerfile
+```
+
+## Known limitations
+
+- The host paths `/home/sberete/data/...` are written in the Compose file and in the Makefile. On another machine they have to be changed.
+- The certificate is self-signed, so it is not trusted by browsers.
+- The stack is meant to run on one machine: there is no orchestration, no replica and no external database.
+
+## Credits
+
+Salim Berete ([@sberete](https://github.com/sberete)), alone on this project.
 
 ## Resources
-
-### Documentation consulted
 
 - [Docker documentation](https://docs.docker.com/)
 - [Docker Compose documentation](https://docs.docker.com/compose/)
 - [NGINX documentation](https://nginx.org/en/docs/)
-- [WordPress CLI (WP-CLI)](https://wp-cli.org/)
+- [WP-CLI](https://wp-cli.org/)
 - [MariaDB documentation](https://mariadb.com/kb/en/)
 - [Redis documentation](https://redis.io/docs/)
 - [Uptime Kuma](https://github.com/louislam/uptime-kuma)
 
-### Use of AI
+## Use of AI
 
-AI (Claude by Anthropic) was used during this project for research and documentation purposes: understanding Docker concepts, looking up configuration options for services (NGINX, php-fpm, vsftpd), and clarifying documentation on tools like WP-CLI and Redis cache integration.
+AI (Claude by Anthropic) was used for research and documentation: understanding Docker concepts, looking up configuration options for NGINX, php-fpm and vsftpd, and checking WP-CLI and Redis cache documentation.
