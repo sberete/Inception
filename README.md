@@ -94,7 +94,7 @@ MariaDB and WordPress initialise themselves on the first launch:
 
 - MariaDB creates the database and the WordPress user from the `.env` values
 - WordPress installs itself with WP-CLI, creates the admin account and the author account, and configures Redis as its object cache
-- NGINX waits for php-fpm to answer before serving the site
+- WordPress waits for MariaDB to answer (`mysqladmin ping` loop) before it installs itself
 
 Nothing is hardcoded: every account, name and password comes from `srcs/.env`.
 
