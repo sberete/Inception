@@ -98,7 +98,7 @@ Passwords are not written in this document. Most of them come from `srcs/.env`, 
 | Host     | `localhost`  |
 | Port     | `21`         |
 | Username | `ftpuser`    |
-| Password | set in `srcs/requirements/bonus/ftp/tools/init.sh` |
+| Password | see `FTP_PASSWORD` in `srcs/.env` |
 
 The FTP root points to the WordPress volume (`/home/ftpuser/wordpress`).
 

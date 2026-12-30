@@ -67,6 +67,7 @@ All configuration is stored in `srcs/.env`. This file must **not** be committed 
 | `WP_USER`           | WordPress author username          |
 | `WP_USER_PASSWORD`  | WordPress author password          |
 | `WP_USER_EMAIL`     | WordPress author email             |
+| `FTP_PASSWORD`      | Password of the FTP user           |
 
 ---
 

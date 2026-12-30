@@ -103,7 +103,7 @@ Nothing is hardcoded: every account, name and password comes from `srcs/.env`.
 - [DEV_DOC.md](DEV_DOC.md): repository structure, environment variables, Makefile targets, Compose file, services, persistence, TLS, how WordPress and MariaDB initialise
 - [USER_DOC.md](USER_DOC.md): how to start, stop and reset the stack, how to reach each service, and the checks to run after a start
 
-`USER_DOC.md` lists the accounts and says where each password is set. No password is written in the repository: the accounts come from `srcs/.env`, and the FTP one from its container's init script.
+`USER_DOC.md` lists the accounts and says which variable holds each password. No password is written in the repository: every account, including the FTP user, is set from `srcs/.env`.
 
 ## Project structure
 

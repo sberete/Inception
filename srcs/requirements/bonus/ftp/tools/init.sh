@@ -4,7 +4,9 @@ set -e
 
 id ftpuser &>/dev/null || useradd -m ftpuser
 
-echo "ftpuser:1234" | chpasswd
+: "${FTP_PASSWORD:?FTP_PASSWORD is not set}"
+
+printf 'ftpuser:%s\n' "${FTP_PASSWORD}" | chpasswd
 
 mkdir -p /home/ftpuser/wordpress
 
