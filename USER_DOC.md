@@ -63,13 +63,15 @@ Equivalent to `make fclean` followed by `make`.
 
 ## Credentials
 
+Passwords are not written in this document. Most of them come from `srcs/.env`, which is not committed (see [DEV_DOC.md](DEV_DOC.md#environment-variables)); the tables below say where each one is set.
+
 ### WordPress Admin
 
 | Field    | Value                     |
 |----------|---------------------------|
 | URL      | https://sberete.42.fr/wp-admin |
 | Username | `salim42`                 |
-| Password | `1234`                    |
+| Password | see `WP_ADMIN_PASSWORD` in `srcs/.env` |
 | Email    | salim@student.42.fr       |
 
 ### WordPress User (author)
@@ -77,7 +79,7 @@ Equivalent to `make fclean` followed by `make`.
 | Field    | Value                     |
 |----------|---------------------------|
 | Username | `user42`                  |
-| Password | `1234`                    |
+| Password | see `WP_USER_PASSWORD` in `srcs/.env` |
 | Email    | user42@student.42.fr      |
 
 ### MariaDB (via Adminer)
@@ -86,7 +88,7 @@ Equivalent to `make fclean` followed by `make`.
 |----------|-------------|
 | Server   | `mariadb`   |
 | Username | `wpuser`    |
-| Password | `1234`      |
+| Password | see `MYSQL_PASSWORD` in `srcs/.env` |
 | Database | `wordpress` |
 
 ### FTP
@@ -96,7 +98,7 @@ Equivalent to `make fclean` followed by `make`.
 | Host     | `localhost`  |
 | Port     | `21`         |
 | Username | `ftpuser`    |
-| Password | `1234`       |
+| Password | set in `srcs/requirements/bonus/ftp/tools/init.sh` |
 
 The FTP root points to the WordPress volume (`/home/ftpuser/wordpress`).
 
